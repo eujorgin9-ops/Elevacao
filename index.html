@@ -1,0 +1,224 @@
+<!DOCTYPE html><html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Elevação de Cargo - Sistema Completo</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;font-family:Arial,sans-serif}
+body{background:#fff;color:#4c1d95;min-height:100vh;display:flex;justify-content:center;align-items:center}
+.app{width:100%;max-width:500px;padding:20px;position:relative}
+.screen{display:none;background:#fff;border:3px solid #7c3aed;border-radius:12px;padding:24px;text-align:center;box-shadow:0 10px 20px rgba(0,0,0,0.1)}
+.screen.active{display:block}
+h1{margin-bottom:20px;color:#7c3aed}
+input,textarea,select{width:100%;padding:12px;margin-bottom:20px;border:2px solid #7c3aed;border-radius:12px}
+button{background:#7c3aed;color:#fff;border:none;padding:12px 28px;border-radius:999px;font-weight:bold;font-size:16px;cursor:pointer}
+button:hover{opacity:.9}
+.options{display:grid;grid-template-columns:1fr;gap:12px;margin-bottom:20px}
+.option{padding:16px;border:2px solid #7c3aed;border-radius:12px;cursor:pointer}
+.option.selected{background:#7c3aed;color:#fff;font-weight:bold}
+.admin-btn{position:absolute;right:15px;bottom:15px;width:55px;height:55px;border-radius:12px;background:#7c3aed;display:flex;align-items:center;justify-content:center;font-weight:bold;color:#fff;cursor:pointer;z-index:1000}
+.msg{border:1px solid #7c3aed;padding:12px;border-radius:12px;margin-bottom:10px;text-align:left}
+.status-pending{color:#7c3aed;font-weight:bold}
+.status-approved{color:green;font-weight:bold}
+.status-rejected{color:red;font-weight:bold}
+</style>
+</head>
+<body>
+<div class="app"><!-- TELA INICIAL --><div class="screen active" id="startScreen">
+<h1>Bem-vindo</h1>
+<p>É bom ter você tentando ser um administrador do jogo.</p>
+<input id="username" placeholder="Coloque seu nome de usuário">
+<button onclick="nextStepStart()">Próximo passo</button>
+</div><!-- TELA DE CARGO --><div class="screen" id="roleScreen">
+<h1>Escolha seu cargo</h1>
+<div class="options">
+<div class="option" onclick="pickRole(this,'Supervisionador')">Supervisionador</div>
+<div class="option" onclick="pickRole(this,'Content Creator')">Content Creator</div>
+<div class="option" onclick="pickRole(this,'Public Questions')">Public Questions</div>
+<div class="option" onclick="pickRole(this,'Ban Moderator')">Ban Moderator</div>
+</div>
+<button onclick="nextStepRole()">Próximo passo</button>
+</div><!-- TELA DE FORMULÁRIO CONTENT CREATOR --><div class="screen" id="contentCreatorForm">
+<h1>Formulário Content Creator</h1>
+<label>Quantos seguidores você tem nas redes sociais?</label>
+<input id="followers" type="text">
+<label>Quantas visualizações você pegou?</label>
+<input id="views" type="text">
+<label>O que você pretende fazer com o cargo de Content Creator?</label>
+<textarea id="creatorTask"></textarea>
+<button onclick="submitContentCreator()">Enviar</button>
+</div><!-- TELA DE TAREFA PARA OUTROS CARGOS --><div class="screen" id="taskScreen">
+<h1>O que você fará com esse cargo?</h1>
+<textarea id="taskInput" placeholder="Descreva suas ações"></textarea>
+<button onclick="submitTask()">Enviar</button>
+</div><!-- TELA FINAL COM DISCORD --><div class="screen" id="finalScreen">
+<h1 id="finalMessage"></h1>
+<div id="discordDiv" class="hidden">
+<input id="discordInput" placeholder="Coloque seu link ou nick do Discord">
+<button onclick="saveDiscord()">Enviar Discord</button>
+</div>
+<button id="exitBtn" class="hidden" onclick="exitSite()">Sair do Site</button>
+</div><!-- ADMIN LOGIN --><div class="screen" id="adminLogin">
+<h1>Painel Admin</h1>
+<input type="password" id="adminPass" placeholder="Senha">
+<button onclick="loginAdmin()">Entrar</button>
+</div><!-- ADMIN PANEL --><div class="screen" id="adminPanel">
+<h1>Admin</h1>
+<h2>Pedidos Pendentes</h2>
+<div id="adminMessages"></div>
+<h2>Aceitos</h2>
+<div id="approvedMessages"></div>
+<button onclick="logoutAdmin()">Sair</button>
+<button onclick="clearPanel()">Zerar Painel</button>
+</div><div class="admin-btn" onclick="openAdmin()">A</div><script>
+let users = [];
+let currentUser = '';
+let currentRole = '';
+
+function showScreen(id){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function exitSite(){ location.reload(); }
+
+function clearPanel(){
+  if(confirm('Tem certeza que deseja zerar todos os pedidos?')){
+    users = [];
+    renderAdmin();
+    alert('Painel admin zerado!');
+  }
+}
+
+function nextStepStart(){
+  const u = document.getElementById('username').value.trim();
+  if(!u){alert('Coloque o nome de usuário, por favor'); return;}
+  currentUser = u;
+  const existing = users.find(x=>x.username===currentUser);
+  if(existing){
+    if(existing.status==='approved'){
+      showApproved(existing);
+      return;
+    }
+    if(existing.status==='rejected'){
+      alert('Infelizmente, você foi rejeitado. Tente novamente em duas semanas.');
+      return;
+    }
+    alert('Sua solicitação ainda está em análise. Aguarde.');
+    return;
+  }
+  showScreen('roleScreen');
+}
+
+function pickRole(el,role){
+  document.querySelectorAll('.option').forEach(o=>o.classList.remove('selected'));
+  el.classList.add('selected');
+  currentRole = role;
+}
+
+function nextStepRole(){
+  if(!currentRole){alert('Escolha um cargo'); return;}
+  if(currentRole==='Content Creator'){
+    showScreen('contentCreatorForm');
+  } else {
+    showScreen('taskScreen');
+  }
+}
+
+function submitContentCreator(){
+  const followers = document.getElementById('followers').value.trim();
+  const views = document.getElementById('views').value.trim();
+  const task = document.getElementById('creatorTask').value.trim();
+  if(!followers||!views||!task){alert('Preencha todos os campos'); return;}
+  users.push({username:currentUser,role:currentRole,followers,views,task,status:'pending',discord:''});
+  showScreen('finalScreen');
+  document.getElementById('finalMessage').innerText='Obrigado por participar! Aguarde avaliação do ADM.';
+  document.getElementById('discordDiv').classList.add('hidden');
+  document.getElementById('exitBtn').classList.add('hidden');
+  renderAdmin();
+}
+
+function submitTask(){
+  const task = document.getElementById('taskInput').value.trim();
+  if(!task){alert('Digite sua ação'); return;}
+  users.push({username:currentUser,role:currentRole,task,status:'pending',discord:''});
+  showScreen('finalScreen');
+  document.getElementById('finalMessage').innerText='Obrigado por participar! Aguarde avaliação do ADM.';
+  document.getElementById('discordDiv').classList.add('hidden');
+  document.getElementById('exitBtn').classList.add('hidden');
+  renderAdmin();
+}
+
+function showApproved(user){
+  showScreen('finalScreen');
+  document.getElementById('finalMessage').innerHTML=`Parabéns, você foi aprovado como <b>${user.role}</b>!<br>Você é o ${users.filter(u=>u.role===user.role&&u.status==='approved').length}º a ser aprovado nesse cargo.`;
+  document.getElementById('discordDiv').classList.remove('hidden');
+  document.getElementById('exitBtn').classList.remove('hidden');
+}
+
+function saveDiscord(){
+  const discord = document.getElementById('discordInput').value.trim();
+  if(!discord){alert('Digite seu Discord'); return;}
+  const user = users.find(u=>u.username===currentUser);
+  user.discord = discord;
+  alert('Discord enviado com sucesso!');
+  document.getElementById('discordDiv').classList.add('hidden');
+  renderAdmin();
+}
+
+/* ADMIN */
+function openAdmin(){ showScreen('adminLogin'); }
+function loginAdmin(){
+  if(document.getElementById('adminPass').value==='9030'){
+    renderAdmin();
+    showScreen('adminPanel');
+  } else alert('Senha incorreta');
+}
+
+function renderAdmin(){
+  const pending = document.getElementById('adminMessages');
+  const approvedDiv = document.getElementById('approvedMessages');
+  pending.innerHTML='';
+  approvedDiv.innerHTML='';
+  users.forEach((u,i)=>{
+    const div=document.createElement('div');
+    div.className='msg';
+    let statusClass='status-pending';
+    if(u.status==='approved') statusClass='status-approved';
+    if(u.status==='rejected') statusClass='status-rejected';
+    let content = `<b>${u.username}</b> - ${u.role}<br>Status: <span class='${statusClass}'>${u.status}</span><br>`;
+    if(u.role==='Content Creator'){
+      content+=`Seguidores: ${u.followers}<br>Visualizações: ${u.views}<br>Tarefa: ${u.task}`;
+    } else {
+      content+=`Tarefa: ${u.task}`;
+    }
+    if(u.discord){
+      content+=`<br>Discord: ${u.discord}`;
+    }
+    if(u.status==='pending'){
+      content+=`<br><button onclick='confirmApprove(${i})'>Aprovar</button> <button onclick='confirmReject(${i})'>Rejeitar</button>`;
+    }
+    if(u.status==='approved') approvedDiv.appendChild(div);
+    if(u.status==='pending') pending.appendChild(div);
+    div.innerHTML = content;
+  });
+}
+
+function confirmApprove(i){
+  if(confirm('Tem certeza que você quer aceitar essa pessoa?')){
+    users[i].status='approved';
+    showApproved(users[i]);
+    renderAdmin();
+  }
+}
+
+function confirmReject(i){
+  if(confirm('Tem certeza que você quer rejeitar essa pessoa?')){
+    users[i].status='rejected';
+    renderAdmin();
+  }
+}
+
+function logoutAdmin(){ showScreen('startScreen'); }
+</script></body>
+</html>
